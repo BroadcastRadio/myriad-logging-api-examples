@@ -1,0 +1,4 @@
+services:
+  monitor:
+    environment:
+      MYRIADLOGGING_READ_KEY: "${MYRIADLOGGING_READ_KEY:?Set MYRIADLOGGING_READ_KEY to the Recorder read key}"

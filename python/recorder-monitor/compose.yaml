@@ -1,0 +1,20 @@
+services:
+  monitor:
+    build: .
+    environment:
+      MYRIADLOGGING_SERVER: "${MYRIADLOGGING_SERVER:-http://host.docker.internal:9180}"
+      MYRIADLOGGING_READ_KEY: "${MYRIADLOGGING_READ_KEY:-}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${MYRIADLOGGING_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/status', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

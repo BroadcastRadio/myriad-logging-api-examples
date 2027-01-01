@@ -1,0 +1,7 @@
+# For a local Prometheus process on the same host as the Python monitor.
+# Merge this job into an existing scrape_configs list if you have one.
+scrape_configs:
+  - job_name: myriad_logging
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['127.0.0.1:8080']

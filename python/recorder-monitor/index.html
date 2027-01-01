@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorder monitor · Myriad Logging v7</title>
+<style>
+* { box-sizing:border-box }
+:root {
+  color-scheme:light;
+  --bg:#f2f5f9; --panel:white; --ink:#172338; --muted:#55667b; --line:#dfe5ed;
+  --accent:#2655ca; --good:#067453; --goodBg:#e1f7ee; --warn:#9f4609; --warnBg:#fff0da;
+  --stop:#a93846; --stopBg:#ffe8eb;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#0e1420; --panel:#192230; --ink:#ecf1fa; --muted:#a6b6cc; --line:#303d50;
+  --accent:#93b6ff; --good:#53deb2; --goodBg:#123f39; --warn:#ffc77a; --warnBg:#49331d;
+  --stop:#ff9ba7; --stopBg:#482732;
+}
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI",sans-serif }
+header { background:var(--panel); border-bottom:1px solid var(--line) }
+main,nav { width:min(1120px,92%); margin:auto }
+nav,.row,.identity,.badge { display:flex; align-items:center; gap:10px }
+nav,.row { justify-content:space-between; flex-wrap:wrap }
+nav { min-height:68px; padding:10px 0 }
+.identity { font-size:18px; font-weight:650; letter-spacing:-.4px }
+svg { color:var(--accent) }
+select { padding:7px; border:1px solid var(--line); background:var(--panel); border-radius:6px; color:var(--ink) }
+label,small,footer,th,.sub { color:var(--muted); font-weight:400; font-size:14px }
+main { padding:34px 0 }
+h1,h2 { margin:0; font-weight:650; letter-spacing:-.6px }
+h1 { font-size:30px }
+h2 { font-size:19px }
+.badge { font-weight:600; font-size:14px; background:var(--warnBg); color:var(--warn); padding:5px 11px; border-radius:6px; width:fit-content }
+.badge:before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor }
+.good { color:var(--good); background:var(--goodBg) }
+.stop { color:var(--stop); background:var(--stopBg) }
+.stop:before { border-radius:1px }
+section { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin:24px 0; overflow:hidden }
+.stats { display:grid; grid-template-columns:repeat(5,1fr); padding:20px 0 }
+.stats div { padding:0 24px; color:var(--muted); border-left:1px solid var(--line) }
+.stats div:first-child { border:0 }
+strong { display:block; font-size:31px; color:var(--ink); line-height:1.25; margin-top:4px; font-weight:600 }
+#running { color:var(--good) }
+#stopped,.neutral { color:var(--muted) }
+.neutral { background:var(--line) }
+.neutral:before { border-radius:1px }
+#stopped.alert,#late.alert { color:var(--stop) }
+.overdue { background:var(--warnBg); box-shadow:inset 4px 0 var(--warn) }
+.controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+#refresh { background:var(--accent); color:var(--panel); padding:6px 14px; font-weight:600; border-radius:6px }
+#refresh:disabled { opacity:.65; cursor:wait }
+#refresh:before { content:none }
+.summary { max-width:320px; overflow-wrap:anywhere }
+.source { max-width:230px; overflow-wrap:anywhere }
+.metadata { margin:12px 0 0; overflow-wrap:anywhere; font-weight:600 }
+.metadata small { display:inline; margin-right:10px }
+.stats div:last-child:has(.alert) { background:var(--warnBg) }
+section .row { padding:18px 22px }
+table { border-collapse:collapse; width:100%; text-align:left }
+th,td { border-top:1px solid var(--line); padding:17px 22px }
+th { background:var(--bg); padding-block:10px; font-size:13px; font-weight:600 }
+td:first-child { font-weight:600; overflow-wrap:anywhere }
+td:last-child { font-variant-numeric:tabular-nums }
+td small { display:block; font-size:13px }
+footer { font-size:13px }
+.stale section { opacity:.65 }
+#notice { background:var(--warnBg); color:var(--warn); padding:12px; margin-top:16px; border-radius:6px }
+button { color:var(--accent); background:none; border:0; padding:0; font:inherit; cursor:pointer; text-align:left }
+button:hover { text-decoration:underline }
+button:before { content:"›"; display:inline-block; margin-right:9px; font-size:19px; line-height:1 }
+button[aria-expanded=true]:before { transform:rotate(90deg) }
+.late { color:var(--warn); font-weight:600 }
+.detail > td { background:var(--bg); font-weight:400; font-size:14px; padding:20px 24px }
+.detail > td:first-child { font-weight:400 }
+.health,.metrics,.event { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+.metrics { margin:18px 0; padding:14px 18px; background:var(--panel); border:1px solid var(--line); border-radius:8px; display:grid; grid-template-columns:repeat(6,1fr) }
+.metrics b { display:block; font-weight:600; font-size:16px }
+.event { display:grid; grid-template-columns:155px 100px 190px 1fr; border-top:1px solid var(--line); padding:7px 0 }
+.event span { min-width:0; overflow-wrap:anywhere }
+.event time,.metrics small { font-size:13px; color:var(--muted) }
+.event .error,.event .critical { color:var(--stop) }
+.event .warning { color:var(--warn) }
+h3 { margin:12px 0 8px; font-size:15px }
+@media(max-width:900px) {
+  .metrics { grid-template-columns:repeat(3,1fr) }
+  .event { grid-template-columns:155px 1fr }
+}
+@media(max-width:760px) {
+  .stats { grid-template-columns:repeat(2,1fr); row-gap:15px }
+  .stats div:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; border:0; padding-block:4px }
+  .stats div:nth-child(3) { border:0 }
+  .stats div { padding:0 16px }
+  main { padding:20px 0 }
+  thead { display:none }
+  tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:16px; border-top:1px solid var(--line) }
+  td { border:0; padding:0 }
+  td:nth-child(3) { grid-column:2; grid-row:1 }
+  td:last-child { grid-column:1/-1; font-size:14px }
+  .detail { display:block; padding:0 }
+  .detail > td { display:block; padding:14px }
+  .metrics,.event { grid-template-columns:1fr 1fr; gap:6px }
+  .event span:last-child { grid-column:1/-1 }
+  tr:not(.detail) td:last-child:before { content:attr(data-label); color:var(--muted) }
+  td:nth-child(4):before { content:"Requested · "; color:var(--muted) }
+  .controls { width:100%; justify-content:space-between; gap:6px }
+  label { font-size:0 }
+  td { overflow-wrap:anywhere; min-width:0 }
+  tr:not(.detail) td:nth-child(2) { grid-column:1/-1 }
+  tr:not(.detail) td:nth-child(4) { grid-column:1/-1 }
+  .source { max-width:none; display:inline; margin-left:8px }
+  select { font-size:14px }
+}
+</style>
+</head>
+<body>
+<header><nav>
+<div class="identity"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+<rect width="34" height="34" rx="9" fill="#315fd1"/>
+<path d="M7 15v4m5-9v14m5-18v22m5-16v10m5-8v6" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+</svg>Myriad Logging <small>v7</small></div>
+<div class="controls"><label>Time &nbsp;<select id="zone"><option>Local</option><option>UTC</option></select></label>
+<label>Theme &nbsp;<select id="theme"><option>System</option><option>Light</option><option>Dark</option></select></label>
+<button id="refresh" type="button">Refresh</button></div>
+</nav></header>
+<main>
+<div class="row"><div><h1>Recorder monitor</h1><div class="sub" id="server"></div></div>
+<span class="badge" id="connection" role="status">Connecting</span></div>
+<div id="notice" hidden role="alert"></div>
+<section class="stats">
+<div>Total Logs<strong id="total">–</strong></div>
+<div>Running<strong id="running">–</strong></div>
+<div>Stopped<strong id="stopped">–</strong></div>
+<div>Pending / unknown<strong id="other">–</strong></div>
+<div>Late Logs<strong id="late">–</strong></div>
+</section>
+<section>
+<div class="row"><h2>Log status</h2><small id="updated"></small></div>
+<table><thead><tr><th>Log</th><th>Source</th><th>State</th><th>Requested</th><th id="received">Last segment received (UTC)</th></tr></thead>
+<tbody id="logs"></tbody></table>
+</section>
+<footer class="row"><span id="build"></span><span id="rate"></span></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const system = matchMedia('(prefers-color-scheme: dark)');
+const theme = el('theme');
+theme.value = localStorage.theme || 'System';
+function applyTheme() {
+  document.documentElement.dataset.theme = theme.value === 'System'
+    ? (system.matches ? 'dark' : 'light') : theme.value.toLowerCase();
+}
+theme.onchange = () => { localStorage.theme = theme.value; applyTheme(); };
+system.onchange = applyTheme;
+applyTheme();
+
+const zone = el('zone');
+zone.value = localStorage.zone === 'UTC' ? 'UTC' : 'Local';
+zone.onchange = () => {
+  localStorage.zone = zone.value;
+  if (snapshot) render(snapshot, true);
+};
+function timestamp(value) {
+  if (!value) return '–';
+  const date = new Date(value);
+  if (zone.value === 'Local') date.setTime(date.getTime() - date.getTimezoneOffset()*60000);
+  return date.toISOString().slice(0,19).replace('T',' ');
+}
+function report(stale, message, demo=false) {
+  document.body.classList.toggle('stale', stale);
+  el('connection').textContent = stale ? 'Not current' : demo ? 'Simulated' : 'Connected';
+  el('connection').className = stale || demo ? 'badge' : 'badge good';
+  el('notice').hidden = !stale;
+  el('notice').textContent = message || 'No recent update. Displayed data is stale.';
+}
+const expanded = new Map();
+let snapshot;
+
+function add(parent, tag, text, style='') {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  item.className = style;
+  parent.append(item);
+  return item;
+}
+function duration(seconds) {
+  if (seconds == null) return '–';
+  return Math.floor(seconds/3600) + 'h ' + Math.floor(seconds%3600/60) + 'm ' + Math.floor(seconds%60) + 's';
+}
+function size(bytes) {
+  if (bytes == null) return '–';
+  const units = ['B','KiB','MiB','GiB','TiB'];
+  let i = 0;
+  while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+  return bytes.toFixed(i ? 1 : 0) + ' ' + units[i];
+}
+function messageLabel(type) {
+  const words = type.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+  return words.replace(/ [A-Z][a-z]+/g, word => word.toLowerCase());
+}
+function stateStyle(log) {
+  if (log.State === 'Stopped') return log.ExpectedStop ? 'neutral' : 'stop';
+  return log.State === 'Running' ? 'good' : '';
+}
+function showDetails(cell, log) {
+  const details = expanded.get(log.LogId).value;
+  const health = add(cell,'div','','health');
+  add(health,'small','Log ID ' + log.LogId);
+  const late = log.SegmentHealth.endsWith('late');
+  add(health,'span', log.SegmentHealth, 'badge ' + (log.SegmentHealth === 'On time' ? 'good' : log.State === 'Stopped' ? stateStyle(log) : ''));
+  if (log.SegmentDurationSeconds) {
+    add(health,'small', 'Segment interval · ' + log.SegmentDurationSeconds + ' s');
+    if (log.State === 'Running') add(health,'small','Late after ' + 2*log.SegmentDurationSeconds + ' s',late?'late':'');
+  }
+  if (log.LastErrorUtc) add(cell,'p','Last error · ' + timestamp(log.LastErrorUtc) + ' ' + zone.value + ' · ' + (log.LastErrorMessage || ''),'late');
+  if (!details || details.state !== log.State) {
+    add(cell,'p',log.State === 'Undefined' ? 'No loaded Log details.' :
+        details === null || snapshot.stale ? 'Details unavailable.' : 'Loading details…');
+    return;
+  }
+  const metadata = add(cell,'div','','metadata');
+  add(metadata,'small','Metadata');
+  const value = 'Metadata' in log ? log.Metadata : details.metadata;
+  add(metadata,'span',value == null ? 'Unavailable' : value || 'None reported');
+  const p = details.process;
+  const metrics = add(cell,'div','','metrics');
+  for (const [label,value] of [
+    ['Process', !p ? 'Unavailable' : p.ProcessRunning ? 'PID ' + (p.ProcessId ?? '–') : 'Stopped'],
+    ['Uptime',duration(p?.UptimeSeconds)], ['Memory',size(p?.WorkingSetBytes)],
+    ['Data written',size(p?.IOWriteBytes)], ['Threads',p?.ThreadCount], ['Restarts',log.ProcessRestarts]
+  ]) {
+    const item = add(metrics,'div','');
+    add(item,'small',label);
+    add(item,'b',value ?? '–');
+  }
+  add(cell,'h3','Recent messages · ' + zone.value);
+  if (!details.messages?.length) add(cell,'small',details.messages ? 'No messages.' : 'Messages unavailable.');
+  for (const msg of details.messages || []) {
+    const event = add(cell,'div','','event');
+    add(event,'time',timestamp(msg.TimestampUtc));
+    add(event,'span',msg.Severity,msg.Severity.toLowerCase());
+    add(event,'span',messageLabel(msg.MessageType)).title = msg.MessageType;
+    add(event,'span',msg.Message);
+  }
+}
+async function loadDetails(id, entry) {
+  if (snapshot.stale || entry.state === 'Undefined' || entry.pending || Date.now() < entry.nextRead) return;
+  entry.pending = true;
+  try {
+    const response = await fetch('/api/logs/' + id + '/details', {cache:'no-store',signal:AbortSignal.timeout(12000)});
+    entry.value = response.ok ? await response.json() : null;
+  } catch {
+    entry.value = null;
+  } finally {
+    entry.pending = false;
+    entry.nextRead = Date.now() + 30000;
+    if (expanded.get(id) === entry) drawRows(snapshot);
+  }
+}
+
+function render(data, force=false) {
+  report(data.stale, data.error, data.server === 'Simulation');
+  el('server').textContent = data.server;
+  el('rate').textContent = 'Poll interval · ' + data.interval + ' s';
+  el('received').textContent = 'Last segment received (' + zone.value + ')';
+  if (!data.Logs) {
+    expanded.clear();
+    snapshot = undefined;
+    el('logs').replaceChildren();
+    for (const id of ['total','running','stopped','other','late']) el(id).textContent = '–';
+    el('updated').textContent = el('build').textContent = '';
+    return;
+  }
+  el('build').textContent = 'Recorder build · ' + data.build;
+  el('updated').textContent = 'Last status · ' + timestamp(data.UtcTime) + ' ' + zone.value;
+  const count = state => data.Logs.filter(log => log.State === state).length;
+  el('total').textContent = data.Logs.length;
+  el('running').textContent = count('Running');
+  el('stopped').textContent = count('Stopped');
+  el('stopped').classList.toggle('alert',data.Logs.some(log => log.State === 'Stopped' && !log.ExpectedStop));
+  el('other').textContent = data.Logs.length - count('Running') - count('Stopped');
+  const late = data.Logs.filter(log => log.SegmentHealth.endsWith('late')).length;
+  el('late').textContent = late;
+  el('late').classList.toggle('alert',late > 0);
+  for (const [id, entry] of expanded) {
+    const log = data.Logs.find(item => item.LogId === id);
+    if (!log) expanded.delete(id);
+    else if (entry.state !== log.State || snapshot?.stale !== data.stale) expanded.set(id,{state:log.State});
+  }
+  const changed = snapshot?.UtcTime !== data.UtcTime || snapshot?.stale !== data.stale;
+  const metadataChanged = data.Logs.some((log,i) => log.Metadata !== snapshot?.Logs[i]?.Metadata);
+  snapshot = data;
+  if (changed || metadataChanged || force) drawRows(data);
+  for (const [id, entry] of expanded) loadDetails(id,entry);
+}
+function drawRows(data) {
+  const rows = el('logs');
+  const focused = document.activeElement.id;
+  rows.replaceChildren();
+  for (const log of data.Logs) {
+    const row = rows.insertRow();
+    const name = row.insertCell();
+    const toggle = add(name,'button',log.LogName);
+    toggle.id = 'log-' + log.LogId;
+    toggle.setAttribute('aria-expanded', String(expanded.has(log.LogId)));
+    toggle.onclick = () => {
+      if (expanded.has(log.LogId)) expanded.delete(log.LogId);
+      else expanded.set(log.LogId,{state:log.State});
+      render(snapshot,true);
+    };
+    if (!expanded.has(log.LogId) && log.Metadata) add(name,'small',log.Metadata,'summary');
+    const source = row.insertCell();
+    source.textContent = log.SourceType;
+    if (log.SourceLabel) add(source,'small',log.SourceLabel,'source');
+    const state = document.createElement('span');
+    state.className = 'badge ' + stateStyle(log);
+    state.textContent = log.State;
+    row.insertCell().append(state);
+    row.insertCell().textContent = log.RequestedState || '–';
+    const segment = row.insertCell();
+    segment.textContent = timestamp(log.LastSegmentRecordedUtc);
+    segment.dataset.label = 'Last segment ' + zone.value + ' · ';
+    if (log.SegmentHealth.endsWith('late')) {
+      row.className = 'overdue';
+      add(segment,'span',log.SegmentHealth,'badge');
+    }
+    if (expanded.has(log.LogId)) {
+      const panel = rows.insertRow();
+      panel.className = 'detail';
+      const cell = panel.insertCell();
+      cell.colSpan = 5;
+      showDetails(cell,log);
+    }
+    if (focused === toggle.id) toggle.focus({preventScroll:true});
+  }
+}
+let timer;
+let currentRequest;
+async function refresh(manual=false) {
+  clearTimeout(timer);
+  currentRequest?.abort();
+  const request = currentRequest = new AbortController();
+  const timeout = setTimeout(() => request.abort(), manual ? 20000 : 5000);
+  const button = el('refresh');
+  button.disabled = manual;
+  button.textContent = manual ? 'Refreshing…' : 'Refresh';
+  try {
+    const options = {cache:'no-store', signal:request.signal};
+    if (manual) Object.assign(options,{method:'POST',headers:{'X-Monitor-Refresh':'1'}});
+    const response = await fetch(manual ? '/api/refresh' : '/api/status', options);
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (request !== currentRequest) return;
+    if (manual) for (const [id,entry] of expanded) expanded.set(id,{state:entry.state});
+    render(data,manual);
+  } catch {
+    if (request === currentRequest) {
+      const message = 'Monitor unavailable. Displayed data may be stale.';
+      if (snapshot) render({...snapshot,stale:true,error:message});
+      else report(true,message);
+    }
+  } finally {
+    clearTimeout(timeout);
+    if (request === currentRequest) {
+      button.disabled = false;
+      button.textContent = 'Refresh';
+      timer = setTimeout(refresh, 2000);
+    }
+  }
+}
+el('refresh').onclick = () => refresh(true);
+refresh();
+</script>
+</body>
+</html>

@@ -15,6 +15,19 @@ The examples use the Recorder's REST API over HTTP and JSON. You can run them
 on the Recorder computer or a separate monitoring host without installing
 Myriad libraries or connecting to the database.
 
+## Monitoring dashboard
+
+The dashboard shows all configured Logs, their recording state and when the
+Recorder last received a segment notification. Times default to your browser's
+local time. Select UTC if you monitor Recorders across time zones.
+
+Running Logs show available metadata under their names. Expand a Log to see
+its ID, recent messages and process statistics. The dashboard flags late
+segments and distinguishes a requested stop from an unexpected one.
+
+For automated monitoring, use the [health checks and Prometheus metrics](python/recorder-monitor/README.md#connect-a-monitoring-agent).
+The examples only read Recorder data and cannot start or stop Logs.
+
 ## Start with simulated Logs
 
 Clone this repository or extract the ZIP to a writable location. Choose either Docker Compose
@@ -92,8 +105,9 @@ and 2 for a missing or unusable result, including simulated data. Use
 `-Port` if you changed the dashboard port.
 
 The dashboard is read-only and local to this computer. It has no user
-authentication. Keep the API key out of files and screenshots. Review Log
-messages for usernames, source addresses and paths before sharing output.
+authentication. Keep the read key in the local environment or the ignored
+`.env` file. Never share that file. Check Log messages and metadata for
+usernames, source addresses and paths before sharing output or screenshots.
 
 ## Build the examples ZIP
 

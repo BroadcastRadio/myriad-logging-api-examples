@@ -1,0 +1,6 @@
+services:
+  monitor:
+    command: ["--demo"]
+    environment:
+      MYRIADLOGGING_SERVER: ""
+      MYRIADLOGGING_READ_KEY: ""
